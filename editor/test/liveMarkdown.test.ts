@@ -354,6 +354,29 @@ describe("active Markdown editing", () => {
     expect(jot.editor.state.selection.$from.depth).toBe(1);
   });
 
+  it("leaves a code block at the end of the note with ArrowDown or a third Enter", () => {
+    const press = (key: string) => jot.editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    const blocks = () => jot.editor.state.doc.toJSON().content.map((node: { type: string }) => node.type);
+
+    jot.editor.commands.setContent("<p>hi</p><pre><code>foo</code></pre>");
+    focus(jot.editor.state.doc.content.size - 1);
+    expect(jot.editor.state.doc.lastChild!.textContent).toBe("```\nfoo\n```");
+    jot.editor.commands.setTextSelection(jot.editor.state.doc.content.size - 1);
+    press("ArrowDown");
+    expect(blocks()).toEqual(["paragraph", "codeBlock", "paragraph"]);
+    expect(jot.editor.state.selection.$from.parent.type.name).toBe("paragraph");
+
+    jot.editor.commands.setContent("<p>hi</p><pre><code>foo</code></pre>");
+    focus(jot.editor.state.doc.content.size - 1);
+    press("Enter");
+    press("Enter");
+    expect(blocks()).toEqual(["paragraph", "markdownSource"]);
+    press("Enter");
+    expect(blocks()).toEqual(["paragraph", "codeBlock", "paragraph"]);
+    expect(jot.editor.state.doc.child(1).textContent).toBe("foo");
+    expect(jot.editor.state.selection.$from.parent.type.name).toBe("paragraph");
+  });
+
   it("keeps the active task checkbox interactive and preserves edits through undo and export", () => {
     jot.editor.commands.setContent(
       '<ul data-type="taskList"><li data-type="taskItem"><p>One</p></li>' +

@@ -274,7 +274,30 @@ export const LiveMarkdown = Node.create({
           return true;
         });
       },
+      // A code block's own exits don't see the source node, so mirror them:
+      // ArrowDown on the closing fence of the last block, or a third Enter.
+      ArrowDown: () => {
+        const { selection, doc } = this.editor.state;
+        const { $from, empty } = selection;
+        if (!empty || $from.parent.type.name !== sourceName || $from.index(0) !== doc.childCount - 1 ||
+            !/^(```|~~~)/.test($from.parent.textContent) ||
+            $from.parent.textContent.slice($from.parentOffset).includes("\n")) {
+          return false;
+        }
+        return run(() => this.editor.commands.exitCode());
+      },
       Enter: () => run(() => this.editor.commands.first([
+        ({ tr }) => {
+          const { $from, empty } = tr.selection;
+          if (!empty || $from.parent.type.name !== "codeBlock" || $from.parentOffset !== $from.parent.content.size ||
+              !$from.parent.textContent.endsWith("\n\n")) {
+            return false;
+          }
+          const after = $from.after() - 2;
+          tr.delete($from.pos - 2, $from.pos).insert(after, tr.doc.type.schema.nodes.paragraph.create());
+          tr.setSelection(TextSelection.create(tr.doc, after + 1));
+          return true;
+        },
         ({ commands }) => commands.newlineInCode(),
         ({ commands }) => commands.splitListItem("listItem"),
         ({ commands }) => commands.splitListItem("taskItem"),
